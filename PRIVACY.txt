@@ -1,0 +1,40 @@
+Textream Gaze 1.0 · Privacy and permissions · 13 December 2026
+
+This independent Mac edition is maintained by Aniket-pd. It has no account,
+advertising, analytics SDK, subscription or automatic update service.
+
+Classic with a pinned script needs neither camera nor microphone. Follow Gaze
+uses camera frames to estimate gaze and calibrate on your Mac. The gaze
+feature does not save or upload camera video. Calibration may be inaccurate.
+You can choose a fixed overlay in Settings at any time.
+
+Word tracking, silence detection and dictation can use microphone input.
+Apple Speech can process speech and related data on Apple servers depending
+on settings, service and language. See https://www.apple.com/legal/privacy/
+for Apple's practices. A local recognition model can process speech on
+device. Model discovery and downloads contact third-party repositories
+such as Hugging Face. They receive network information such as your IP
+address and requested files. Review their policies and each model's license
+before downloading. No model weights are bundled. Revoke camera, microphone
+or speech permissions in System Settings > Privacy & Security.
+
+Your scripts are held in memory and saved to locations you choose. Files in
+synced folders may be uploaded by your storage provider. Settings and the
+last document path are kept in Mac preferences. Model files are kept in
+~/Library/Application Support/Textream Gaze/Models. The system can retain
+diagnostic logs. To remove local data, quit the app, delete saved scripts
+and models, then remove the app and its preferences
+(io.github.aniket-pd.textream.gaze). Back up anything you want to keep.
+
+Browser and Director sharing are off by default. Enabling them can expose
+script text or playback controls to other devices on the network over
+unencrypted connections. Use only on trusted networks and turn off after
+use. External display and screen sharing can reveal your script. Obtain
+permission before using someone else's content, image or voice.
+
+The companion page runs its simulated demo without sensor access. It uses
+no tracking cookies or analytics. A web host or download provider can log
+requests, including IP addresses. External links open third-party services
+with their own policies, including GitHub and Buy Me a Coffee. Tips to
+Aniket-pd are optional and do not unlock features. The app never handles
+payment details. Project maintainer profile https://github.com/Aniket-pd
