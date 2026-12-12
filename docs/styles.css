@@ -96,12 +96,12 @@ summary::-webkit-details-marker{display:none}
 summary:after{content:"+";font-size:26px;color:#c13920}
 details[open] summary:after{content:"−"}
 details p{padding-bottom:28px}
-.film>p,.version,.preview,.credits p{color:var(--muted);line-height:1.6;margin-top:20px;letter-spacing:-.015em}
+.film>p,.version,.release,.credits p{color:var(--muted);line-height:1.6;margin-top:20px;letter-spacing:-.015em}
 .film video{width:100%;height:auto;display:block;border-radius:26px;margin:36px 0 2px;background:#eee}
 .film summary,.version{font-size:15px}
 .version{margin-top:44px}
-.preview{font-size:15px;max-width:72ch}
-li a,details a,.version a,.credits p a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.release{font-size:15px;max-width:72ch}
+.release a,li a,details a,.version a,.credits p a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 footer{border-top:1px solid var(--rule);gap:28px;padding:42px 0}
 footer .brand{margin-right:auto;font-size:19px}
 .credits{max-width:730px;padding:90px 0}
@@ -147,7 +147,3 @@ footer .brand{margin-right:auto;font-size:19px}
 @media(max-width:420px){.coffee{padding:9px}.coffee svg{width:16px}.menu{width:26px}.brand{font-size:16px}header.wrap{gap:8px}}
 @media(max-width:360px){.coffee{font-size:11px;gap:4px}.coffee svg{display:none}.brand{font-size:15px}.meta{font-size:11px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
-
-.notice{font-size:13px;line-height:1.5;color:#63615d;margin:7px auto 0;width:min(88%,670px);text-wrap:balance;position:relative;z-index:1}
-.notice a,.preview a{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
-@media(max-width:600px){.notice{font-size:12px}}
