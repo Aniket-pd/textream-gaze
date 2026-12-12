@@ -2,6 +2,10 @@
 
 A free, independent edition of [Textream](https://github.com/f/textream) by Fatih Kadir Akın, originally proposed by Semih Kışlar. Aniket-pd maintains the gaze edition. There is no subscription, login or license key. [Optional tips](https://buymeacoffee.com/aniket_pd) support Aniket-pd.
 
+[Website](https://aniket-pd.github.io/textream-gaze/) · [Preview release and checksums](https://github.com/Aniket-pd/textream-gaze/releases/tag/v1.0.0-preview.1) · [Report an issue](https://github.com/Aniket-pd/textream-gaze/issues)
+
+**Preview status** — The Mac installer has a Developer ID signature. Apple has not notarized this preview. macOS may block it. Keep your security settings enabled. Developers can build the app from source using the instructions below.
+
 ## Start reading
 
 Use macOS 15 or newer on Apple silicon or Intel. Open the disk image, drag Textream Gaze to Applications and eject the disk. On first launch, pick a setup and choose **Start reading**.
@@ -14,7 +18,7 @@ Press Esc to stop. Replace the sample with your script, save it with ⌘ S and s
 
 ## Build locally
 
-Use Xcode 26.3 with the macOS SDK, command line tools and an internet connection for Swift Package Manager. The Textream scheme builds the Mac app. The shared Xcode project also describes upstream iOS targets outside the scope of this Mac source archive.
+Use Xcode 26.3 with the macOS SDK, command line tools and an internet connection for Swift Package Manager. The Textream scheme builds the Mac app. The shared Xcode project also describes upstream iOS targets outside the scope of this Mac edition. The landing page is in docs/.
 
     ./Textream/build.sh
 
