@@ -1,7 +1,14 @@
-Textream Gaze 1.0 · Privacy and permissions · 13 December 2026
+Textream Gaze 1.1 · Privacy and permissions · 13 December 2026
 
 This independent Mac edition is maintained by Aniket-pd. It has no account,
-advertising, analytics SDK, subscription or automatic update service.
+advertising, analytics SDK or subscription.
+
+Sparkle checks for signed updates about once a day while the app is open.
+Checks and downloads use GitHub Pages and GitHub Releases, which receive
+network information such as IP address, app version and requested files.
+Scripts, audio and camera frames are never included in update requests.
+System profiling is off. Automatic checks and installation on quit are
+enabled by default. Change either option in Settings > Updates.
 
 Classic with a pinned script needs neither camera nor microphone. Follow Gaze
 uses camera frames to estimate gaze and calibrate on your Mac. The gaze

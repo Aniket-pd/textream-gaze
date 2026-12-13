@@ -8,6 +8,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import Carbon.HIToolbox
 
 /// A nonactivating panel that can still receive keyboard and control events.
 /// This keeps the prompter interactive while another app (for example, a
@@ -39,6 +40,42 @@ class NotchFrameTracker {
 
 @Observable
 class OverlayContent {
+    var timerWordProgress: Double = 0
+    var isPaused = false
+    var controlsPresented = false
+    var startedAt = Date()
+
+    /// Convert fractional word index to char offset using actual word lengths
+    func charOffsetForWordProgress(_ progress: Double) -> Int {
+        let wholeWord = Int(progress)
+        let frac = progress - Double(wholeWord)
+        var offset = 0
+        for i in 0..<min(wholeWord, words.count) {
+            offset += words[i].count + 1 // +1 for space
+        }
+        if wholeWord < words.count {
+            // Undo floating-point loss when converting a speech offset back to characters.
+            let characters = Double(words[wholeWord].count) * frac
+            offset += Int(characters + 1e-8)
+        }
+        return min(offset, totalCharCount)
+    }
+
+    /// Convert char offset back to fractional word index (for taps)
+    func wordProgressForCharOffset(_ charOffset: Int) -> Double {
+        var offset = 0
+        for (i, word) in words.enumerated() {
+            let end = offset + word.count
+            if charOffset <= end {
+                let frac = Double(charOffset - offset) / Double(max(1, word.count))
+                return Double(i) + frac
+            }
+            offset = end + 1
+        }
+        return Double(words.count)
+    }
+
+
     var words: [String] = []
     var paragraphBreakBeforeWordIndices: Set<Int> = []
     var totalCharCount: Int = 0
@@ -96,6 +133,10 @@ class NotchOverlayController: NSObject {
         forceClose()
         observeDismiss()
 
+        overlayContent.timerWordProgress = 0
+        overlayContent.isPaused = false
+        overlayContent.startedAt = Date()
+        overlayContent.showPagePicker = false
         // Populate overlay content
         let normalized = splitTextIntoWords(text)
         overlayContent.words = normalized
@@ -103,8 +144,57 @@ class NotchOverlayController: NSObject {
         overlayContent.totalCharCount = normalized.joined(separator: " ").count
         overlayContent.hasNextPage = hasNextPage
 
-        let settings = NotchSettings.shared
+        presentOverlay(text: text)
+    }
 
+    func changeReading(to mode: ListeningMode) {
+        let settings = NotchSettings.shared
+        let old = settings.listeningMode
+        guard !TextreamService.shared.directorIsReading, old != mode, !isDismissing, pendingGazeText == nil else { return }
+        guard isShowing else { settings.listeningMode = mode; return }
+
+        // Translate the highlight between speech offsets and fractional words.
+        let content = overlayContent
+        if old == .wordTracking {
+            content.timerWordProgress = content.wordProgressForCharOffset(speechRecognizer.recognizedCharCount)
+        }
+        let offset = content.charOffsetForWordProgress(content.timerWordProgress)
+        let paused = old == .classic ? content.isPaused : !(speechRecognizer.isListening || speechRecognizer.isStarting)
+        speechRecognizer.forceStop()
+        speechRecognizer.lastSpokenText = ""
+        speechRecognizer.error = nil
+        content.isPaused = mode == .classic && paused
+        settings.listeningMode = mode
+        if mode != .classic {
+            speechRecognizer.start(with: content.words.joined(separator: " "), from: offset, paused: paused)
+        }
+    }
+
+    func changePlacement(to mode: OverlayMode) {
+        let settings = NotchSettings.shared
+        guard settings.overlayMode != mode, !isDismissing, pendingGazeText == nil else { return }
+        overlayContent.controlsPresented = false
+        settings.overlayMode = mode
+        guard isShowing else { return }
+
+        // Only replace the window. The current page, speech session, and playhead survive.
+        let resumeMic = speechRecognizer.isListening || speechRecognizer.isStarting
+        if mode == .gaze && resumeMic { speechRecognizer.stop() }
+        gazeTracker.stop()
+        stopMouseTracking()
+        stopCursorTracking()
+        removeStopButton()
+        removeEscMonitor()
+        overlayContent.showPagePicker = false
+        panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel = nil
+        frameTracker = nil
+        presentOverlay(text: overlayContent.words.joined(separator: " "), moving: true, resumeMic: resumeMic)
+    }
+
+    private func presentOverlay(text: String, moving: Bool = false, resumeMic: Bool = false) {
+        let settings = NotchSettings.shared
         guard let mainScreen = NSScreen.main ?? NSScreen.screens.first else {
             dismiss()
             return
@@ -139,13 +229,22 @@ class NotchOverlayController: NSObject {
                 pendingGazeText = nil
                 presentFloating(panel, baseHeight: panel.frame.height)
                 showStopButton(on: panel.screen ?? mainScreen)
-                startReading(text: text)
+                if moving {
+                    panel.alphaValue = settings.prompterOpacity
+                    if resumeMic && settings.listeningMode != .classic { speechRecognizer.resume() }
+                } else {
+                    startReading(text: text)
+                }
             } onCancel: { [weak self] in
                 self?.dismiss()
             }
             return
         }
-        startReading(text: text)
+        if moving {
+            panel?.alphaValue = settings.prompterOpacity
+        } else {
+            startReading(text: text)
+        }
     }
 
     private func startReading(text: String) {
@@ -164,6 +263,7 @@ class NotchOverlayController: NSObject {
         guard !isDismissing else { return }
         let normalized = splitTextIntoWords(text)
 
+        overlayContent.timerWordProgress = 0
         // Fully reset speech state for new page
         speechRecognizer.recognizedCharCount = 0
         speechRecognizer.shouldDismiss = false
@@ -433,6 +533,7 @@ class NotchOverlayController: NSObject {
     func dismiss() {
         guard !isDismissing else { return }
         isDismissing = true
+        overlayContent.controlsPresented = false
         opacityShortcuts.stop()
         gazeTracker.stop()
         pendingGazeText = nil
@@ -452,6 +553,44 @@ class NotchOverlayController: NSObject {
         }
     }
 
+    var playbackPaused: Bool {
+        NotchSettings.shared.listeningMode == .classic
+            ? overlayContent.isPaused : !(speechRecognizer.isListening || speechRecognizer.isStarting)
+    }
+
+    func togglePlayback() {
+        if NotchSettings.shared.listeningMode == .classic {
+            overlayContent.isPaused.toggle()
+        } else if playbackPaused {
+            speechRecognizer.resume()
+        } else {
+            speechRecognizer.stop()
+        }
+    }
+
+    // Only consume unmodified keys during a take. Sliders, menu navigation,
+    // page selection, and typing in the editor keep their native behavior.
+    private func handlePlaybackKey(_ event: NSEvent) -> Bool {
+        guard !isDismissing, pendingGazeText == nil, panel?.isVisible == true,
+              !overlayContent.controlsPresented, !overlayContent.showPagePicker,
+              event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+        else { return false }
+        if let window = event.window ?? NSApp.keyWindow, window !== panel && window !== stopButtonPanel {
+            return false
+        }
+        switch Int(event.keyCode) {
+        case kVK_Space:
+            if !event.isARepeat { togglePlayback() }
+        case kVK_UpArrow, kVK_DownArrow:
+            let settings = NotchSettings.shared
+            guard settings.listeningMode != .wordTracking else { return false }
+            settings.wordsPerMinute += Int(event.keyCode) == kVK_UpArrow ? NotchSettings.paceStep : -NotchSettings.paceStep
+        default:
+            return false
+        }
+        return true
+    }
+
     private func installKeyMonitor() {
         removeEscMonitor()
         escMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -463,7 +602,12 @@ class NotchOverlayController: NSObject {
                 self.adjustPrompterOpacity(shortcut)
                 return nil
             }
-            if event.keyCode == 53 { // ESC
+            if self.handlePlaybackKey(event) { return nil }
+            if Int(event.keyCode) == kVK_Escape {
+                if self.overlayContent.controlsPresented {
+                    self.overlayContent.controlsPresented = false
+                    return nil
+                }
                 if self.overlayContent.showPagePicker {
                     self.overlayContent.showPagePicker = false
                     return nil
@@ -479,6 +623,7 @@ class NotchOverlayController: NSObject {
         dismissalTask?.cancel()
         dismissalTask = nil
         isDismissing = false
+        overlayContent.controlsPresented = false
         opacityShortcuts.stop()
         gazeTracker.stop()
         pendingGazeText = nil
@@ -562,7 +707,8 @@ class NotchOverlayController: NSObject {
         let screenFrame = screen.frame
         let visibleFrame = screen.visibleFrame
         let menuBarBottom = visibleFrame.maxY
-        let x = screenFrame.midX - buttonSize / 2
+        let width = buttonSize * 3 + 16
+        let x = screenFrame.midX - width / 2
         let y = menuBarBottom - buttonSize - margin
 
         let stopView = NSHostingView(rootView: StopButtonView { [weak self] in
@@ -570,7 +716,7 @@ class NotchOverlayController: NSObject {
         })
 
         let panel = PrompterPanel(
-            contentRect: NSRect(x: x, y: y, width: buttonSize, height: buttonSize),
+            contentRect: NSRect(x: x, y: y, width: width, height: buttonSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -606,16 +752,30 @@ struct StopButtonView: View {
     let onStop: () -> Void
 
     var body: some View {
-        Button(action: onStop) {
-            Image(systemName: "stop.fill")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(.red.opacity(0.85))
-                .clipShape(Circle())
+        HStack(spacing: 8) {
+            ControlsButton(live: true, diameter: 36)
+                .buttonStyle(.plain)
+                .background(.black.opacity(0.8), in: .circle)
+            let controller = TextreamService.shared.overlayController
+            Button(action: controller.togglePlayback) {
+                Image(systemName: controller.playbackPaused ? "play.fill" : "pause.fill")
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(.black.opacity(0.8), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(controller.playbackPaused ? "Resume" : "Pause")
+            Button(action: onStop) {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(.red.opacity(0.85))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop Teleprompter")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Stop Teleprompter")
     }
 }
 
@@ -716,8 +876,6 @@ struct NotchOverlayView: View {
     @State private var dragStartHeight: CGFloat = -1
 
     // Timer-based scroll for classic & silence-paused modes
-    @State private var timerWordProgress: Double = 0
-    @State private var isPaused: Bool = false
     @State private var isUserScrolling: Bool = false
     private let scrollTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
@@ -738,40 +896,12 @@ struct NotchOverlayView: View {
         NotchSettings.shared.listeningMode
     }
 
-    /// Convert fractional word index to char offset using actual word lengths
-    private func charOffsetForWordProgress(_ progress: Double) -> Int {
-        let wholeWord = Int(progress)
-        let frac = progress - Double(wholeWord)
-        var offset = 0
-        for i in 0..<min(wholeWord, words.count) {
-            offset += words[i].count + 1 // +1 for space
-        }
-        if wholeWord < words.count {
-            offset += Int(Double(words[wholeWord].count) * frac)
-        }
-        return min(offset, totalCharCount)
-    }
-
-    /// Convert char offset back to fractional word index (for taps)
-    private func wordProgressForCharOffset(_ charOffset: Int) -> Double {
-        var offset = 0
-        for (i, word) in words.enumerated() {
-            let end = offset + word.count
-            if charOffset <= end {
-                let frac = Double(charOffset - offset) / Double(max(1, word.count))
-                return Double(i) + frac
-            }
-            offset = end + 1
-        }
-        return Double(words.count)
-    }
-
     private var effectiveCharCount: Int {
         switch listeningMode {
         case .wordTracking:
             return speechRecognizer.recognizedCharCount
         case .classic, .silencePaused:
-            return charOffsetForWordProgress(timerWordProgress)
+            return content.charOffsetForWordProgress(content.timerWordProgress)
         }
     }
 
@@ -830,7 +960,7 @@ struct NotchOverlayView: View {
                         HStack {
                             Spacer()
                             if NotchSettings.shared.showElapsedTime {
-                                ElapsedTimeView(fontSize: 11)
+                                ElapsedTimeView(fontSize: 11, startDate: content.startedAt)
                                     .padding(.trailing, 12)
                             }
                         }
@@ -908,27 +1038,28 @@ struct NotchOverlayView: View {
                 cancelCountdown()
             }
         }
+        .onDisappear { cancelCountdown() }
         .onReceive(scrollTimer) { _ in
             guard !isDone, !isUserScrolling else { return }
             let speed = NotchSettings.shared.scrollSpeed // words per second
             switch listeningMode {
             case .classic:
-                if !isPaused {
-                    timerWordProgress += speed * 0.05
+                if !content.isPaused {
+                    content.timerWordProgress += speed * 0.05
                 }
             case .silencePaused:
-                if !isPaused && speechRecognizer.isListening && speechRecognizer.isSpeaking {
-                    timerWordProgress += speed * 0.05
+                if !content.isPaused && speechRecognizer.isListening && speechRecognizer.isSpeaking {
+                    content.timerWordProgress += speed * 0.05
                 }
             case .wordTracking:
                 break
             }
         }
         .onChange(of: content.totalCharCount) { _, _ in
-            timerWordProgress = 0
+            content.timerWordProgress = 0
         }
         .onChange(of: content.currentPageIndex) { _, _ in
-            timerWordProgress = 0
+            content.timerWordProgress = 0
             isUserScrolling = false
         }
     }
@@ -938,7 +1069,7 @@ struct NotchOverlayView: View {
         case .wordTracking, .silencePaused:
             return speechRecognizer.isListening
         case .classic:
-            return !isPaused
+            return !content.isPaused
         }
     }
 
@@ -956,17 +1087,17 @@ struct NotchOverlayView: View {
                     if listeningMode == .wordTracking {
                         speechRecognizer.jumpTo(charOffset: charOffset)
                     } else {
-                        timerWordProgress = wordProgressForCharOffset(charOffset)
+                        content.timerWordProgress = content.wordProgressForCharOffset(charOffset)
                     }
                 },
                 onManualScroll: { scrolling, newProgress in
                     isUserScrolling = scrolling
                     if !scrolling {
-                        timerWordProgress = max(0, min(Double(words.count), newProgress))
+                        content.timerWordProgress = max(0, min(Double(words.count), newProgress))
                     }
                 },
                 smoothScroll: listeningMode != .wordTracking,
-                smoothWordProgress: timerWordProgress,
+                smoothWordProgress: content.timerWordProgress,
                 isListening: isEffectivelyListening,
                 readingPosition: NotchSettings.shared.readingPosition,
                 paragraphBreakBeforeWordIndices: NotchSettings.shared.showParagraphDividers
@@ -1009,7 +1140,8 @@ struct NotchOverlayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .help(error)
                 } else if listeningMode == .wordTracking,
-                          NotchSettings.shared.showLastSpokenWords {
+                          NotchSettings.shared.showLastSpokenWords,
+                          !speechRecognizer.lastSpokenText.isEmpty {
                     Text(speechRecognizer.lastSpokenText.split(separator: " ").suffix(3).joined(separator: " "))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
@@ -1017,7 +1149,8 @@ struct NotchOverlayView: View {
                         .truncationMode(.head)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    Spacer(minLength: 0)
+                    PlaybackStatus(playback: content, speech: speechRecognizer)
+                        .font(.system(size: 11, weight: .medium))
                 }
 
                 if content.pageCount > 1 {
@@ -1060,18 +1193,20 @@ struct NotchOverlayView: View {
                     }
                 }
 
+                ControlsButton(live: true).buttonStyle(.plain)
                 if listeningMode == .classic {
                     Button {
-                        isPaused.toggle()
+                        content.isPaused.toggle()
                     } label: {
-                        Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                        Image(systemName: content.isPaused ? "play.fill" : "pause.fill")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(isPaused ? .white.opacity(0.6) : .yellow.opacity(0.8))
+                            .foregroundStyle(content.isPaused ? .white.opacity(0.6) : .yellow.opacity(0.8))
                             .frame(width: 24, height: 24)
                             .background(.white.opacity(0.15))
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(content.isPaused ? "Resume" : "Pause")
                 } else {
                     Button {
                         if speechRecognizer.isListening || speechRecognizer.isStarting {
@@ -1312,8 +1447,6 @@ struct FloatingOverlayView: View {
     @State private var countdownTimer: Timer? = nil
 
     // Timer-based scroll for classic & silence-paused modes
-    @State private var timerWordProgress: Double = 0
-    @State private var isPaused: Bool = false
     @State private var isUserScrolling: Bool = false
     private let scrollTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
@@ -1321,40 +1454,12 @@ struct FloatingOverlayView: View {
         NotchSettings.shared.listeningMode
     }
 
-    /// Convert fractional word index to char offset using actual word lengths
-    private func charOffsetForWordProgress(_ progress: Double) -> Int {
-        let wholeWord = Int(progress)
-        let frac = progress - Double(wholeWord)
-        var offset = 0
-        for i in 0..<min(wholeWord, words.count) {
-            offset += words[i].count + 1
-        }
-        if wholeWord < words.count {
-            offset += Int(Double(words[wholeWord].count) * frac)
-        }
-        return min(offset, totalCharCount)
-    }
-
-    /// Convert char offset back to fractional word index (for taps)
-    private func wordProgressForCharOffset(_ charOffset: Int) -> Double {
-        var offset = 0
-        for (i, word) in words.enumerated() {
-            let end = offset + word.count
-            if charOffset <= end {
-                let frac = Double(charOffset - offset) / Double(max(1, word.count))
-                return Double(i) + frac
-            }
-            offset = end + 1
-        }
-        return Double(words.count)
-    }
-
     private var effectiveCharCount: Int {
         switch listeningMode {
         case .wordTracking:
             return speechRecognizer.recognizedCharCount
         case .classic, .silencePaused:
-            return charOffsetForWordProgress(timerWordProgress)
+            return content.charOffsetForWordProgress(content.timerWordProgress)
         }
     }
 
@@ -1367,7 +1472,7 @@ struct FloatingOverlayView: View {
         case .wordTracking, .silencePaused:
             return speechRecognizer.isListening
         case .classic:
-            return !isPaused
+            return !content.isPaused
         }
     }
 
@@ -1384,7 +1489,7 @@ struct FloatingOverlayView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
             if NotchSettings.shared.showElapsedTime {
-                ElapsedTimeView(fontSize: 11)
+                ElapsedTimeView(fontSize: 11, startDate: content.startedAt)
                     .padding(.top, 6)
                     .padding(.trailing, 10)
             }
@@ -1438,27 +1543,28 @@ struct FloatingOverlayView: View {
                 cancelCountdown()
             }
         }
+        .onDisappear { cancelCountdown() }
         .onReceive(scrollTimer) { _ in
             guard !isDone, !isUserScrolling else { return }
             let speed = NotchSettings.shared.scrollSpeed // words per second
             switch listeningMode {
             case .classic:
-                if !isPaused {
-                    timerWordProgress += speed * 0.05
+                if !content.isPaused {
+                    content.timerWordProgress += speed * 0.05
                 }
             case .silencePaused:
-                if !isPaused && speechRecognizer.isListening && speechRecognizer.isSpeaking {
-                    timerWordProgress += speed * 0.05
+                if !content.isPaused && speechRecognizer.isListening && speechRecognizer.isSpeaking {
+                    content.timerWordProgress += speed * 0.05
                 }
             case .wordTracking:
                 break
             }
         }
         .onChange(of: content.totalCharCount) { _, _ in
-            timerWordProgress = 0
+            content.timerWordProgress = 0
         }
         .onChange(of: content.currentPageIndex) { _, _ in
-            timerWordProgress = 0
+            content.timerWordProgress = 0
             isUserScrolling = false
         }
     }
@@ -1477,17 +1583,17 @@ struct FloatingOverlayView: View {
                     if listeningMode == .wordTracking {
                         speechRecognizer.jumpTo(charOffset: charOffset)
                     } else {
-                        timerWordProgress = wordProgressForCharOffset(charOffset)
+                        content.timerWordProgress = content.wordProgressForCharOffset(charOffset)
                     }
                 },
                 onManualScroll: { scrolling, newProgress in
                     isUserScrolling = scrolling
                     if !scrolling {
-                        timerWordProgress = max(0, min(Double(words.count), newProgress))
+                        content.timerWordProgress = max(0, min(Double(words.count), newProgress))
                     }
                 },
                 smoothScroll: listeningMode != .wordTracking,
-                smoothWordProgress: timerWordProgress,
+                smoothWordProgress: content.timerWordProgress,
                 isListening: isEffectivelyListening,
                 readingPosition: NotchSettings.shared.readingPosition,
                 paragraphBreakBeforeWordIndices: NotchSettings.shared.showParagraphDividers
@@ -1505,7 +1611,7 @@ struct FloatingOverlayView: View {
                         ? Double(effectiveCharCount) / Double(totalCharCount)
                         : 0
                 )
-                .frame(width: 160, height: 24)
+                .frame(minWidth: 42, maxWidth: 96, minHeight: 24, maxHeight: 24).clipped()
 
                 if let error = speechRecognizer.error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -1516,7 +1622,8 @@ struct FloatingOverlayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .help(error)
                 } else if listeningMode == .wordTracking,
-                          NotchSettings.shared.showLastSpokenWords {
+                          NotchSettings.shared.showLastSpokenWords,
+                          !speechRecognizer.lastSpokenText.isEmpty {
                     Text(speechRecognizer.lastSpokenText.split(separator: " ").suffix(3).joined(separator: " "))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
@@ -1524,7 +1631,8 @@ struct FloatingOverlayView: View {
                         .truncationMode(.head)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    Spacer()
+                    PlaybackStatus(playback: content, speech: speechRecognizer)
+                        .font(.system(size: 11, weight: .medium))
                 }
 
                 if !followingCursor && content.pageCount > 1 {
@@ -1568,18 +1676,22 @@ struct FloatingOverlayView: View {
                 }
 
                 if !followingCursor {
+                    if NotchSettings.shared.overlayMode != .gaze {
+                        ControlsButton(live: true).buttonStyle(.plain)
+                    }
                     if listeningMode == .classic {
                         Button {
-                            isPaused.toggle()
+                            content.isPaused.toggle()
                         } label: {
-                            Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                            Image(systemName: content.isPaused ? "play.fill" : "pause.fill")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(isPaused ? .white.opacity(0.6) : .yellow.opacity(0.8))
+                                .foregroundStyle(content.isPaused ? .white.opacity(0.6) : .yellow.opacity(0.8))
                                 .frame(width: 24, height: 24)
                                 .background(.white.opacity(0.15))
                                 .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(content.isPaused ? "Resume" : "Pause")
                     } else {
                         Button {
                             if speechRecognizer.isListening || speechRecognizer.isStarting {

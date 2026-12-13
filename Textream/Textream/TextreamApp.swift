@@ -37,6 +37,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        SoftwareUpdates.shared.start()
         NSApp.servicesProvider = TextreamService.shared
         NSUpdateDynamicServices()
 
@@ -87,9 +88,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if TextreamService.shared.hasUnsavedChanges {
-            guard TextreamService.shared.confirmDiscardIfNeeded() else { return false }
-        }
         NSApp.terminate(nil)
         return false
     }
@@ -102,7 +100,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             event.eventID == kAEQuitApplication,
             event.paramDescriptor(forKeyword: kAEQuitReason) == nil
         else {
-            return .terminateNow
+            return TextreamService.shared.confirmDiscardIfNeeded() ? .terminateNow : .terminateCancel
         }
 
         let senderPID = event.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value ?? 0
@@ -176,13 +174,18 @@ struct TextreamApp: App {
                 }
         }
         .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 850, height: 540)
         .windowResizability(.contentSize)
 
         .commands {
+            PrompterMenu()
             CommandGroup(replacing: .appInfo) {
                 Button("About Textream Gaze") {
                     NotificationCenter.default.post(name: .openAbout, object: nil)
                 }
+            }
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton()
             }
             CommandGroup(after: .appSettings) {
                 Button("Settings…") {

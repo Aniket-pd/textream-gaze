@@ -123,7 +123,9 @@ struct ExternalDisplayView: View {
     private var hasNextPage: Bool { content.hasNextPage }
 
     // Timer-based scroll for classic & silence-paused modes
-    @State private var timerWordProgress: Double = 0
+    private var playback: OverlayContent {
+        TextreamService.shared.overlayController.overlayContent
+    }
     @State private var isUserScrolling: Bool = false
     @State private var countdownRemaining: Int = 0
     @State private var countdownTimer: Timer? = nil
@@ -133,40 +135,12 @@ struct ExternalDisplayView: View {
         NotchSettings.shared.listeningMode
     }
 
-    /// Convert fractional word index to char offset using actual word lengths
-    private func charOffsetForWordProgress(_ progress: Double) -> Int {
-        let wholeWord = Int(progress)
-        let frac = progress - Double(wholeWord)
-        var offset = 0
-        for i in 0..<min(wholeWord, words.count) {
-            offset += words[i].count + 1
-        }
-        if wholeWord < words.count {
-            offset += Int(Double(words[wholeWord].count) * frac)
-        }
-        return min(offset, totalCharCount)
-    }
-
-    /// Convert char offset back to fractional word index (for taps)
-    private func wordProgressForCharOffset(_ charOffset: Int) -> Double {
-        var offset = 0
-        for (i, word) in words.enumerated() {
-            let end = offset + word.count
-            if charOffset <= end {
-                let frac = Double(charOffset - offset) / Double(max(1, word.count))
-                return Double(i) + frac
-            }
-            offset = end + 1
-        }
-        return Double(words.count)
-    }
-
     private var effectiveCharCount: Int {
         switch listeningMode {
         case .wordTracking:
             return speechRecognizer.recognizedCharCount
         case .classic, .silencePaused:
-            return charOffsetForWordProgress(timerWordProgress)
+            return content.charOffsetForWordProgress(playback.timerWordProgress)
         }
     }
 
@@ -179,7 +153,7 @@ struct ExternalDisplayView: View {
         case .wordTracking, .silencePaused:
             return speechRecognizer.isListening
         case .classic:
-            return true
+            return !playback.isPaused
         }
     }
 
@@ -195,7 +169,7 @@ struct ExternalDisplayView: View {
         }
         .overlay(alignment: .topTrailing) {
             if NotchSettings.shared.showElapsedTime {
-                ElapsedTimeView(fontSize: 24)
+                ElapsedTimeView(fontSize: 24, startDate: playback.startedAt)
                     .padding(.top, 20)
                     .padding(.trailing, 40)
             }
@@ -216,21 +190,20 @@ struct ExternalDisplayView: View {
         }
         .onDisappear { cancelCountdown() }
         .onReceive(scrollTimer) { _ in
-            guard !isDone, !isUserScrolling else { return }
+            guard handlesAutoNextPage, !playback.isPaused, !isDone, !isUserScrolling else { return }
             let speed = NotchSettings.shared.scrollSpeed // words per second
             switch listeningMode {
             case .classic:
-                timerWordProgress += speed * 0.05
+                playback.timerWordProgress += speed * 0.05
             case .silencePaused:
                 if speechRecognizer.isListening && speechRecognizer.isSpeaking {
-                    timerWordProgress += speed * 0.05
+                    playback.timerWordProgress += speed * 0.05
                 }
             case .wordTracking:
                 break
             }
         }
         .onChange(of: content.currentPageIndex) { _, _ in
-            timerWordProgress = 0
             isUserScrolling = false
             cancelCountdown()
         }
@@ -238,7 +211,7 @@ struct ExternalDisplayView: View {
 
     private var prompterView: some View {
         GeometryReader { geo in
-            let fontSize = max(48, min(96, geo.size.width / 14))
+            let fontSize = max(48, min(96, geo.size.width / 14)) * NotchSettings.shared.fontSizePreset.pointSize / 20
             let hPad = max(40, geo.size.width * 0.08)
 
             VStack(spacing: 0) {
@@ -256,17 +229,17 @@ struct ExternalDisplayView: View {
                         if listeningMode == .wordTracking {
                             speechRecognizer.jumpTo(charOffset: charOffset)
                         } else {
-                            timerWordProgress = wordProgressForCharOffset(charOffset)
+                            playback.timerWordProgress = content.wordProgressForCharOffset(charOffset)
                         }
                     },
                     onManualScroll: { scrolling, newProgress in
                         isUserScrolling = scrolling
                         if !scrolling {
-                            timerWordProgress = max(0, min(Double(words.count), newProgress))
+                            playback.timerWordProgress = max(0, min(Double(words.count), newProgress))
                         }
                     },
                     smoothScroll: listeningMode != .wordTracking,
-                    smoothWordProgress: timerWordProgress,
+                    smoothWordProgress: playback.timerWordProgress,
                     isListening: isEffectivelyListening,
                     readingPosition: NotchSettings.shared.readingPosition,
                 paragraphBreakBeforeWordIndices: NotchSettings.shared.showParagraphDividers
@@ -288,17 +261,40 @@ struct ExternalDisplayView: View {
                     .frame(width: 240, height: 32)
 
                     if listeningMode == .wordTracking,
-                       NotchSettings.shared.showLastSpokenWords {
+                       NotchSettings.shared.showLastSpokenWords,
+                       !speechRecognizer.lastSpokenText.isEmpty {
                         Text(speechRecognizer.lastSpokenText.split(separator: " ").suffix(5).joined(separator: " "))
                             .font(.system(size: 18, weight: .medium))
                             .foregroundStyle(.white.opacity(0.5))
                             .lineLimit(1)
                             .truncationMode(.head)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                    } else if handlesAutoNextPage {
+                        PlaybackStatus(playback: playback, speech: speechRecognizer).font(.title3)
                     } else {
                         Spacer()
                     }
 
+                    if handlesAutoNextPage {
+                        ControlsButton(live: true, diameter: 40).buttonStyle(.plain)
+                        if listeningMode == .classic {
+                            Button {
+                                playback.isPaused.toggle()
+                            } label: {
+                                Image(systemName: playback.isPaused ? "play.fill" : "pause.fill")
+                                    .frame(width: 40, height: 40).background(.white.opacity(0.15), in: .circle)
+                            }
+                            .buttonStyle(.plain).foregroundStyle(.white)
+                            .accessibilityLabel(playback.isPaused ? "Resume" : "Pause")
+                        }
+                        Button {
+                            TextreamService.shared.overlayController.dismiss()
+                        } label: {
+                            Image(systemName: "xmark").frame(width: 40, height: 40)
+                                .background(.white.opacity(0.15), in: .circle)
+                        }
+                        .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel("Stop prompter")
+                    }
                     if listeningMode != .classic {
                         Button {
                             if speechRecognizer.isListening {

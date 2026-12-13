@@ -2,6 +2,20 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>SUFeedURL</key>
+	<string>https://aniket-pd.github.io/textream-gaze/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>LZagX5bvvSpdxPNyEe8Cc/3gldJTWWSHED9oLX1r7rw=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
 	<key>ATSApplicationFontsPath</key>
 	<string>.</string>
 	<key>NSCameraUsageDescription</key>

@@ -67,6 +67,7 @@ class NotchPreviewController {
         panel?.orderOut(nil)
         panel = nil
         hostingView = nil
+        trackingSettings = nil
         originalFrame = nil
     }
 
@@ -136,6 +137,7 @@ class NotchPreviewController {
     }
 
     private func startCursorTracking() {
+        guard panel != nil, originalFrame != nil else { return }
         cursorTimer?.cancel()
         cursorTimer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common)
             .autoconnect()
@@ -178,6 +180,7 @@ struct NotchPreviewContent: View {
         .reduce(0) { $0 + $1.count + 1 }
 
     @State private var previewWordProgress = 0.0
+    @State private var previewStartedAt = Date()
     @State private var previewCycle = 0
     private let scrollTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
@@ -258,7 +261,7 @@ struct NotchPreviewContent: View {
                     HStack {
                         Spacer()
                         if settings.showElapsedTime {
-                            ElapsedTimeView(fontSize: 11)
+                            ElapsedTimeView(fontSize: 11, startDate: previewStartedAt)
                                 .padding(.trailing, 12)
                         }
                     }
@@ -331,7 +334,7 @@ struct NotchPreviewContent: View {
             offsetPhase = isFloating ? 1 : 0
         }
         .onReceive(scrollTimer) { _ in
-            guard settings.listeningMode != .wordTracking else { return }
+            guard !reduceMotion, settings.listeningMode != .wordTracking else { return }
             let wordCount = Double(Self.previewWords.count)
             let nextProgress = previewWordProgress + settings.scrollSpeed * 0.05
             if nextProgress >= wordCount {
@@ -351,24 +354,27 @@ struct NotchPreviewContent: View {
 // MARK: - Settings Tabs
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case appearance, guidance, reading, teleprompter, external, browser, director
+    case controls, appearance, guidance, reading, teleprompter, external, browser, director, updates
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
+        case .controls: return "Quick Controls"
         case .appearance: return "Appearance"
-        case .guidance:   return "Guidance"
+        case .guidance:   return "Scrolling & Voice"
         case .reading:    return "Reading"
-        case .teleprompter: return "Teleprompter"
-        case .external:   return "External"
+        case .teleprompter: return "Position & Size"
+        case .external:   return "Displays"
         case .browser:    return "Remote"
         case .director:   return "Director"
+        case .updates:    return "Updates"
         }
     }
 
     var icon: String {
         switch self {
+        case .controls: return "slider.horizontal.3"
         case .appearance: return "paintpalette"
         case .guidance:   return "waveform"
         case .reading:    return "book"
@@ -376,6 +382,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .external:   return "rectangle.on.rectangle"
         case .browser:    return "antenna.radiowaves.left.and.right"
         case .director:   return "megaphone"
+        case .updates:    return "arrow.down.circle"
         }
     }
 }
@@ -383,106 +390,67 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 // MARK: - Settings View
 
 struct SettingsView: View {
-    /// Segmented controls grew on macOS 26+ (up to ~374pt for the overlay mode
-    /// picker). At 500pt the content column (~312pt) overflowed and SwiftUI
-    /// centered it, clipping both edges of the sheet. Older systems keep 500pt.
-    private static var sheetWidth: CGFloat {
-        if #available(macOS 26, *) { return 600 }
-        return 500
-    }
-
     @Bindable var settings: NotchSettings
     @Environment(\.dismiss) private var dismiss
     @State private var previewController = NotchPreviewController()
-    @State private var selectedTab: SettingsTab = .appearance
+    @State private var selectedTab: SettingsTab? = .controls
+    @State private var showPreview = false
+    private var tab: SettingsTab { selectedTab ?? .controls }
     @State private var showResetConfirmation = false
     @State private var guidanceTestEngine: SpeechEngine?
 
     var body: some View {
-        HStack(spacing: 0) {
-            // Sidebar
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Settings")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .textCase(.uppercase)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-
-                ForEach(SettingsTab.allCases) { tab in
-                    Button {
-                        selectedTab = tab
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: tab.icon)
-                                .font(.system(size: 12, weight: .medium))
-                                .frame(width: 16)
-                            Text(tab.label)
-                                .font(.system(size: 13, weight: .regular))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(selectedTab == tab ? Color.accentColor.opacity(0.15) : Color.clear)
-                        .foregroundStyle(selectedTab == tab ? Color.accentColor : .primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                List(selection: $selectedTab) {
+                    sidebarRow(.controls)
+                    sidebarRow(.updates)
+                    Section("Prompter") {
+                        sidebarRow(.guidance)
+                        sidebarRow(.teleprompter)
+                        sidebarRow(.appearance)
+                        sidebarRow(.reading)
                     }
-                    .buttonStyle(.plain)
+                    Section("Connections") {
+                        sidebarRow(.external)
+                        sidebarRow(.browser)
+                        sidebarRow(.director)
+                    }
                 }
-
-                Spacer()
-            }
-            .padding(12)
-            .frame(width: 155)
-            .frame(maxHeight: .infinity)
-            .background(Color.primary.opacity(0.04))
-
-            Divider()
-
-            // Content
-            VStack(spacing: 0) {
-                switch selectedTab {
-                case .appearance:
-                    appearanceTab
-                case .guidance:
-                    guidanceTab
-                case .reading:
-                    readingTab
-                case .teleprompter:
-                    teleprompterTab
-                case .external:
-                    externalTab
-                case .browser:
-                    browserTab
-                case .director:
-                    directorTab
-                }
-
+                .listStyle(.sidebar)
+                .frame(width: 186)
+                .accessibilityLabel("Settings categories")
                 Divider()
-
-                HStack {
-                    Button("Reset All") {
-                        showResetConfirmation = true
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(tab.label).font(.title3.bold())
+                        Spacer()
+                        if tab != .updates && settings.overlayMode != .fullscreen {
+                            Toggle(isOn: $showPreview) {
+                                Label("Preview", systemImage: "eye")
+                            }
+                            .toggleStyle(.button)
+                            .help("Show a sample on your screen without starting the camera or microphone")
+                        }
                     }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .controlSize(.regular)
-
-                    Spacer()
-
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.regular)
+                    .padding(.horizontal, 18).padding(.vertical, 13)
+                    Divider()
+                    pane.id(tab)
                 }
-                .padding(12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
+            HStack {
+                Button("Restore Defaults…") { showResetConfirmation = true }
+                    .buttonStyle(.borderless)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 13)
         }
-        .frame(width: Self.sheetWidth, height: 500)
-        .background(.ultraThinMaterial)
+        .frame(width: 692, height: 524)
+        .background(.regularMaterial)
         .sheet(item: $guidanceTestEngine) { engine in
             GuidanceTestSheet(engine: engine)
         }
@@ -496,50 +464,65 @@ struct SettingsView: View {
         } message: {
             Text("This will restore all settings to their defaults.")
         }
-        .onAppear {
-            if settings.overlayMode != .fullscreen {
-                previewController.show(settings: settings)
-                if settings.followCursorWhenUndocked && settings.overlayMode == .floating {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        previewController.animateToCursor(settings: settings)
-                    }
-                }
-            }
-        }
-        .onDisappear {
+        .onDisappear { previewController.dismiss() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             previewController.dismiss()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            previewController.hide()
-        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if settings.overlayMode != .fullscreen {
-                previewController.show(settings: settings)
-                if settings.followCursorWhenUndocked && settings.overlayMode == .floating {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        previewController.animateToCursor(settings: settings)
+            refreshPreview()
+        }
+        .onChange(of: showPreview) { refreshPreview() }
+        .onChange(of: settings.followCursorWhenUndocked) { refreshPreview() }
+        .onChange(of: settings.overlayMode) {
+            if settings.overlayMode == .fullscreen { showPreview = false }
+            refreshPreview()
+        }
+    }
+
+    private func refreshPreview() {
+        guard showPreview, settings.overlayMode != .fullscreen, NSApp.isActive else {
+            previewController.dismiss()
+            return
+        }
+        previewController.show(settings: settings)
+        if settings.followCursorWhenUndocked && settings.overlayMode == .floating {
+            previewController.animateToCursor(settings: settings)
+        } else if previewController.isAtCursor {
+            previewController.animateFromCursor()
+        }
+    }
+
+    private func sidebarRow(_ item: SettingsTab) -> some View {
+        Label(item.label, systemImage: item.icon).tag(item)
+    }
+
+    @ViewBuilder
+    private var pane: some View {
+        switch tab {
+        case .controls:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ModeSelectors(showsHelp: true)
+                    Divider()
+                    ReadingAdjustments(settings: settings)
+                    if settings.listeningMode == .wordTracking {
+                        Button("Language and speech engine…") { selectedTab = .guidance }
+                            .buttonStyle(.link)
                     }
+                    Text("⌘1–3 changes scrolling. ⌥⌘1–4 changes position. During playback, press Space to pause or resume and ↑ or ↓ to adjust the pace.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             }
-        }
-        .onChange(of: settings.followCursorWhenUndocked) { _, follow in
-            if follow && settings.overlayMode == .floating {
-                previewController.animateToCursor(settings: settings)
-            } else {
-                previewController.animateFromCursor()
-            }
-        }
-        .onChange(of: settings.overlayMode) { _, mode in
-            if mode == .fullscreen {
-                previewController.hide()
-            } else {
-                previewController.show(settings: settings)
-                if mode == .floating && settings.followCursorWhenUndocked {
-                    previewController.animateToCursor(settings: settings)
-                } else if previewController.isAtCursor {
-                    previewController.animateFromCursor()
-                }
-            }
+        case .appearance: appearanceTab
+        case .guidance: guidanceTab
+        case .reading: readingTab
+        case .teleprompter: teleprompterTab
+        case .external: externalTab
+        case .browser: browserTab
+        case .director: directorTab
+        case .updates: UpdateSettingsView()
         }
     }
 
@@ -771,15 +754,15 @@ struct SettingsView: View {
     private var guidanceTab: some View {
         ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("", selection: $settings.listeningMode) {
-                    ForEach(ListeningMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
+                Picker("Scrolling", selection: PrompterModes.reading) {
+                    ForEach(ListeningMode.displayOrder) { mode in
+                        Text(mode.shortName).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
 
-                Text(settings.listeningMode.description)
+                Text(settings.listeningMode.hint)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
 
@@ -863,14 +846,14 @@ struct SettingsView: View {
                             Text("Scroll Speed")
                                 .font(.system(size: 13, weight: .medium))
                             Spacer()
-                            Text(String(format: "%.1f words/s", settings.scrollSpeed))
+                            Text(settings.paceLabel)
                                 .font(.system(size: 12, weight: .regular, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
                         Slider(
-                            value: $settings.scrollSpeed,
-                            in: 0.5...8,
-                            step: 0.5
+                            value: $settings.wordsPerMinute,
+                            in: NotchSettings.paceRange,
+                            step: NotchSettings.paceStep
                         )
                         HStack {
                             Text("Slower")
@@ -974,9 +957,9 @@ struct SettingsView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 // Overlay mode picker
-                Picker("Overlay Mode", selection: $settings.overlayMode) {
+                Picker("Position", selection: PrompterModes.placement) {
                     ForEach(OverlayMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
+                        Text(mode.shortName).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -1648,7 +1631,7 @@ struct SettingsView: View {
         settings.externalDisplayMode = .off
         settings.externalScreenID = 0
         settings.mirrorAxis = .horizontal
-        settings.listeningMode = .wordTracking
+        settings.listeningMode = .classic
         settings.scrollSpeed = 3
         settings.showElapsedTime = true
         settings.hideFromScreenShare = true

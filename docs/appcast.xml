@@ -1,0 +1,19 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Textream Gaze</title>
+        <item>
+            <title>1.1.0</title>
+            <pubDate>Sun, 13 Dec 2026 05:35:52 +0530</pubDate>
+            <link>https://aniket-pd.github.io/textream-gaze/</link>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.1.0/Textream-Gaze.dmg" length="9655102" type="application/octet-stream" sparkle:edSignature="TkOgq6gxw+XA2wE3dJmpwQKjOUSutKr+b4orUYkXbWSdibSpkPblM0U8s5CP0hOO2vLD8Dlk8u0uEB/6AhlDCg=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: rQXH3SeH9Aw81lDco5/bghX/ZBi5HhsNxIptSvN46kIQ65nPJpIqqm5gLjGU5W8r8UL538wzLnlTh+F8pc7qBw==
+length: 1119
+-->

@@ -25,7 +25,7 @@ private enum ReadingSetup: String, CaseIterable, Identifiable {
     }
     var nextStep: String {
         switch self {
-        case .classic: "Read the script at the top of the screen. Adjust the speed in Settings."
+        case .classic: "Read the script at the top of the screen. Adjust the speed in Quick Controls."
         case .gaze: "Choose Start Calibration, allow camera access and follow each dot. Choose “Use Fixed Overlay” to skip the camera."
         case .voice: "Allow microphone and speech access. Apple Speech may send audio to Apple. Choose a local model in Settings for offline recognition."
         }
@@ -43,7 +43,7 @@ struct QuickStartView: View {
             Label("Textream Gaze", systemImage: "eye.fill")
                 .font(.headline).foregroundStyle(.orange)
             Text("How would you like to read?").font(.title.bold())
-            Text("Choose a starting setup. You can combine gaze and voice later in Settings.").foregroundStyle(.secondary)
+            Text("Choose a starting setup. Use the two rows beside Play to combine gaze and voice later.").foregroundStyle(.secondary)
             ForEach(ReadingSetup.allCases) { setup in
                 Button {
                     selection = setup

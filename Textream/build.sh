@@ -2,7 +2,7 @@
 # Run locally. No publishing or notarization. Default to local ad hoc signing.
 set -euo pipefail
 cd "$(dirname "$0")"
-OUT="$PWD/build/gaze"
+OUT="${RELEASE_OUT:-$PWD/build/gaze}"
 mkdir -p "$OUT"
 RES=Textream/Resources/Privacy-and-Licenses.txt
 {
@@ -13,6 +13,8 @@ RES=Textream/Resources/Privacy-and-Licenses.txt
   cat Textream/Resources/TranscribeCpp-Licenses.txt
   printf '\nOpenDyslexic 3\n'
   cat Textream/Fonts/OpenDyslexic-OFL.txt
+  printf '\nSparkle updater\n'
+  cat Textream/Resources/Sparkle-License.txt
 } > "$RES"
 xcodebuild -project Textream.xcodeproj -scheme Textream -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$PWD/build/DerivedData" \
@@ -30,6 +32,12 @@ if [[ "$ID" != "-" ]]; then TIME=--timestamp; fi
 FRAMEWORK="$APP/Contents/Frameworks/CTranscribe.framework"
 lipo "$FRAMEWORK/CTranscribe" -verify_arch arm64 x86_64
 codesign --force --options runtime "$TIME" --sign "$ID" "$FRAMEWORK"
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+lipo "$SPARKLE/Sparkle" -verify_arch arm64 x86_64
+for part in XPCServices/Downloader.xpc XPCServices/Installer.xpc Autoupdate Updater.app; do
+  codesign --force --options runtime "$TIME" --sign "$ID" "$SPARKLE/Versions/B/$part"
+done
+codesign --force --options runtime "$TIME" --sign "$ID" "$SPARKLE"
 codesign --force --options runtime "$TIME" --entitlements Textream/Textream-DeveloperID.entitlements --sign "$ID" "$APP"
 codesign --verify --deep --strict "$APP"
 ln -s /Applications "$STAGE/Applications"

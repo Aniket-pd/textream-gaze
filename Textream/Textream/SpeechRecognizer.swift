@@ -197,7 +197,7 @@ class SpeechRecognizer {
         lastJumpAt = Date()
     }
 
-    func start(with text: String) {
+    func start(with text: String, from offset: Int = 0, paused: Bool = false) {
         // Clean up any previous session immediately so pending restarts
         // and stale taps are removed before the async auth callback fires.
         cleanupRecognition()
@@ -207,16 +207,16 @@ class SpeechRecognizer {
         sourceText = collapsed
         normalizedSource = Self.normalize(collapsed)
         annotationRanges = SpeechTextAlignment.annotationRanges(in: collapsed)
-        recognizedCharCount = advancePastAnnotations(from: 0)
+        recognizedCharCount = advancePastAnnotations(from: min(max(0, offset), collapsed.count))
         matchStartOffset = recognizedCharCount
         retryCount = 0
         recentMatchPositions = []
         error = nil
         sessionGeneration &+= 1
-        shouldListen = true
+        shouldListen = !paused
         isListening = false
-        isStarting = true
-        requestMicrophoneAccessAndBegin(for: sessionGeneration)
+        isStarting = !paused
+        if !paused { requestMicrophoneAccessAndBegin(for: sessionGeneration) }
     }
 
     private func requestMicrophoneAccessAndBegin(for generation: Int) {

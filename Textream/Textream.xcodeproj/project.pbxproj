@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A20000000000000000000003 /* TranscribeCpp in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* TranscribeCpp */; };
+		A30000000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A30000000000000000000002 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +51,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A20000000000000000000003 /* TranscribeCpp in Frameworks */,
+				A30000000000000000000003 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -111,6 +113,7 @@
 			name = Textream;
 			packageProductDependencies = (
 				A20000000000000000000002 /* TranscribeCpp */,
+				A30000000000000000000002 /* Sparkle */,
 			);
 			productName = Textream;
 			productReference = 446966B42F37E47300AF141F /* Textream.app */;
@@ -194,6 +197,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A20000000000000000000001 /* XCLocalSwiftPackageReference "Vendor/TranscribeCpp" */,
+				A30000000000000000000001 /* XCLocalSwiftPackageReference "Vendor/Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 446966B52F37E47300AF141F /* Products */;
@@ -399,7 +403,7 @@
 				CODE_SIGN_ENTITLEMENTS = Textream/Textream.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = YES;
@@ -418,7 +422,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.aniket-pd.textream.gaze";
 				PRODUCT_MODULE_NAME = Textream;
 				PRODUCT_NAME = "Textream Gaze";
@@ -441,7 +445,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
@@ -460,7 +464,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.aniket-pd.textream.gaze";
 				PRODUCT_MODULE_NAME = Textream;
 				PRODUCT_NAME = "Textream Gaze";
@@ -542,7 +546,7 @@
 				CODE_SIGN_ENTITLEMENTS = Textream/Textream.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = YES;
@@ -562,7 +566,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.aniket-pd.textream.gaze";
 				PRODUCT_MODULE_NAME = Textream;
 				PRODUCT_NAME = "Textream Gaze";
@@ -825,12 +829,20 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Vendor/TranscribeCpp;
 		};
+		A30000000000000000000001 /* XCLocalSwiftPackageReference "Vendor/Sparkle" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/Sparkle;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		A20000000000000000000002 /* TranscribeCpp */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TranscribeCpp;
+		};
+		A30000000000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

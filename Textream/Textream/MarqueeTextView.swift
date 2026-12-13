@@ -917,7 +917,7 @@ struct WordFlowLayout: View {
 struct ElapsedTimeView: View {
     let fontSize: CGFloat
 
-    @State private var startDate = Date()
+    let startDate: Date
 
     var body: some View {
         TimelineView(.periodic(from: startDate, by: 1)) { context in

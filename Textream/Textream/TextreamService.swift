@@ -212,10 +212,9 @@ class TextreamService: NSObject, ObservableObject {
         panel.directoryURL = currentFileURL?.deletingLastPathComponent()
             ?? lastDocumentDirectoryURL
 
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
-            self?.saveToURL(url)
-        }
+        // A quit or update must wait for the user to finish Save As.
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        saveToURL(url)
     }
 
     private func saveToURL(_ url: URL) {
@@ -299,7 +298,7 @@ class TextreamService: NSObject, ObservableObject {
 
         let alert = NSAlert()
         alert.messageText = "You have unsaved changes"
-        alert.informativeText = "Do you want to save your changes before opening another file?"
+        alert.informativeText = "Save your script before continuing?"
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Discard")
         alert.addButton(withTitle: "Cancel")
@@ -309,7 +308,7 @@ class TextreamService: NSObject, ObservableObject {
         switch response {
         case .alertFirstButtonReturn:
             saveFile()
-            return true
+            return !hasUnsavedChanges
         case .alertSecondButtonReturn:
             return true
         default:

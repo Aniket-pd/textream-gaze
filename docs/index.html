@@ -39,8 +39,8 @@
     <section class="hero">
       <h1>A teleprompter that<br>follows <span>your eyes.</span></h1>
       <p class="sub">Your script moves where you look. Words light up as you speak.</p>
-      <a class="button" href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.0.0/Textream-Gaze.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Mac</a>
-      <p class="meta">Free and open source <b>·</b> macOS 15+ <b>·</b> <a href="#install">Version 1.0</a></p>
+      <a class="button" href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.1.0/Textream-Gaze.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Mac</a>
+      <p class="meta">Free and open source <b>·</b> macOS 15+ <b>·</b> <a href="#install">Version 1.1.0</a></p>
       <figure id="demo" aria-label="Animated simulation. The website does not use your camera.">
         <div class="device">
           <img class="hardware" src="assets/studio.webp" width="3840" height="1080" alt="MacBook on a maple desk with a sunset desktop" fetchpriority="high" draggable="false">
@@ -96,22 +96,24 @@
     <section id="install" class="wrap">
       <div class="label">Install on macOS 15 or later</div>
       <h2>Your first read.</h2>
-      <p class="release">Signed with Developer ID and notarized by Apple. <a href="https://github.com/Aniket-pd/textream-gaze/releases/tag/v1.0.0">Release notes</a></p>
+      <p class="release">Signed with Developer ID and notarized by Apple. <a href="https://github.com/Aniket-pd/textream-gaze/releases/tag/v1.1.0">Release notes</a></p>
       <ol>
-        <li><h3>Install the app</h3>Open <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.0.0/Textream-Gaze.dmg" download>Textream-Gaze.dmg</a>. Drag Textream Gaze to Applications, eject the disk and open the app.</li>
+        <li><h3>Install the app</h3>Open <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.1.0/Textream-Gaze.dmg" download>Textream-Gaze.dmg</a>. Drag Textream Gaze to Applications, eject the disk and open the app.</li>
         <li><h3>Choose a setup</h3>Pick Classic and Start reading to try the sample without permissions. For Follow Gaze, choose Start reading, then Start Calibration. Allow the camera and follow the dots.</li>
-        <li><h3>Make it yours</h3>Press Esc to stop playback. Paste your own script and press ⌘ Return to read it. Find Quick Start in Help.</li>
+        <li><h3>Make it yours</h3>Choose Scrolling and Position beside Play. Press ⌘ Return to start. Use the sliders button to adjust the pace or switch modes as you read.</li>
       </ol>
-      <p class="version">Version 1.0.0 · Apple silicon and Intel · <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.0.0/SHA256SUMS.txt">Verify checksums</a></p>
+      <p class="release"><strong>Coming from 1.0?</strong> Save your script and quit the app. Replace the copy in Applications once. Future updates install when you quit. Manage them in Settings → Updates.</p>
+      <p class="version">Version 1.1.0 · Apple silicon and Intel · <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.1.0/SHA256SUMS.txt">Verify checksums</a></p>
     </section>
     <section class="wrap split" id="faq">
       <h2>Questions?</h2>
       <div>
         <details><summary>Is Textream Gaze free?</summary><p>Yes. All features are free, with no account or subscription. An optional <a href="https://buymeacoffee.com/aniket_pd" rel="noreferrer">coffee for Aniket</a> supports development.</p></details>
+        <details><summary>How do updates work?</summary><p>Starting in 1.1, Sparkle checks GitHub about once a day while the app is running. Signed updates download automatically and install on quit. Turn off either option in Settings → Updates. To check now, choose Textream Gaze → Check for Updates… in the menu bar.</p></details>
         <details><summary>Does this page use my camera?</summary><p>No. The preview simulates gaze with an animated eye and your pointer. In the Mac app, Follow Gaze estimates where you look on one display. Camera frames stay on your Mac. For best results, face the camera in even light and keep your head still during calibration.</p></details>
         <details><summary>Can I read offline?</summary><p>Yes. Classic works offline. Word Tracking uses your microphone and can send audio to Apple for speech recognition. You can also download a compatible model in Settings for local recognition. <a href="Privacy-and-Licenses.txt">Privacy and permissions</a></p></details>
-        <details><summary>Can I combine gaze and voice?</summary><p>Yes. Choose Follow Gaze for the overlay and Word Tracking for listening in Settings. You can also pin the script at the top of the display and use Classic if you prefer to keep both sensors off.</p></details>
-        <details><summary>Where’s the source code?</summary><p>Textream Gaze is an independent Mac fork of <a href="https://github.com/f/textream" rel="noreferrer">Textream by Fatih Kadir Akın</a>. <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.0.0/Textream-Gaze-source.zip" download>Download the source ZIP</a> to build or modify the app under the <a href="LICENSE.txt">MIT license</a>. Bundled components retain their own licenses.</p></details>
+        <details><summary>Can I combine gaze and voice?</summary><p>Yes. Choose Follow Gaze under Position and Word Tracking under Scrolling beside Play. You can also pin the script at the top of the display and use Classic if you prefer to keep both sensors off.</p></details>
+        <details><summary>Where’s the source code?</summary><p>Textream Gaze is an independent Mac fork of <a href="https://github.com/f/textream" rel="noreferrer">Textream by Fatih Kadir Akın</a>. <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.1.0/Textream-Gaze-source.zip" download>Download the source ZIP</a> to build or modify the app under the <a href="LICENSE.txt">MIT license</a>. Bundled components retain their own licenses.</p></details>
       </div>
     </section>
   </main>
@@ -119,7 +121,7 @@
     <a class="brand" href="#top"><img width="32" height="21" src="assets/mark.svg" alt="">Textream Gaze</a>
     <a href="Privacy-and-Licenses.txt">Privacy &amp; licenses</a>
     <a href="credits.html">Credits</a>
-    <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.0.0/Textream-Gaze-source.zip" download>Source ZIP</a>
+    <a href="https://github.com/Aniket-pd/textream-gaze/releases/download/v1.1.0/Textream-Gaze-source.zip" download>Source ZIP</a>
   </footer>
 </body>
 </html>

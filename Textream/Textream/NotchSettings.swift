@@ -185,7 +185,7 @@ enum OverlayMode: String, CaseIterable, Identifiable {
         switch self {
         case .pinned:     return "Anchored below the notch at the top of your screen."
         case .floating:   return "A draggable window you can place anywhere. Always on top."
-        case .gaze:       return "Use your camera to move the overlay near where you look on one display. Calibration starts when you press Play."
+        case .gaze:       return "Use your camera to move the overlay near where you look on one display. Calibrate when prompted."
         case .fullscreen: return "Fullscreen teleprompter on the selected display. Press Esc to stop."
         }
     }
@@ -296,7 +296,7 @@ enum ListeningMode: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .classic:        return "Classic"
-        case .silencePaused:  return "Voice-Activated"
+        case .silencePaused:  return "Voice Pause"
         case .wordTracking:   return "Word Tracking"
         }
     }
@@ -469,6 +469,16 @@ class NotchSettings {
     var localModelFilename: String {
         didSet { UserDefaults.standard.set(localModelFilename, forKey: "localModelFilename") }
     }
+
+    static let paceRange = 30.0...480.0
+    static let paceStep = 10.0
+
+    var wordsPerMinute: Double {
+        get { (scrollSpeed * 60).rounded() }
+        set { scrollSpeed = min(Self.paceRange.upperBound, max(Self.paceRange.lowerBound, newValue)) / 60 }
+    }
+
+    var paceLabel: String { "\(Int(wordsPerMinute)) wpm" }
 
     /// Words per second for classic and silence-paused modes
     var scrollSpeed: Double {

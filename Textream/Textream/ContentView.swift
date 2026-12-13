@@ -306,71 +306,6 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
                     )
                 )
 
-                // Bottom bar
-                VStack {
-                    Spacer()
-                    ZStack {
-                        // Waveform pill centered to full width
-                        if dictation.isRecording {
-                            waveformPill
-                                .transition(.scale(scale: 0.8).combined(with: .opacity))
-                        }
-
-                        // Buttons pinned right
-                        HStack(spacing: 10) {
-                            Spacer()
-
-                            Button {
-                                if isRecording {
-                                    stopRecording()
-                                } else {
-                                    startRecording()
-                                }
-                            } label: {
-                                Group {
-                                    if dictation.isStarting {
-                                        ProgressView()
-                                            .controlSize(.small)
-                                            .tint(.white)
-                                    } else {
-                                        Image(systemName: isRecording ? "pause.fill" : "mic.fill")
-                                            .font(.system(size: 16, weight: .semibold))
-                                    }
-                                }
-                                .foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(isRecording ? Color.orange : Color.red)
-                                .clipShape(Circle())
-                                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isRunning)
-                            .opacity(isRunning ? 0.4 : 1)
-
-                            Button {
-                                if isRunning {
-                                    stop()
-                                } else {
-                                    run()
-                                }
-                            } label: {
-                                Image(systemName: isRunning ? "stop.fill" : "play.fill")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 44, height: 44)
-                                    .background(isRunning ? Color.red : Color.accentColor)
-                                    .clipShape(Circle())
-                                    .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled((!isRunning && !hasAnyContent) || isRecording)
-                            .opacity((!hasAnyContent && !isRunning) || isRecording ? 0.4 : 1)
-                        }
-                    }
-                    .padding(20)
-                }
-                .animation(.easeInOut(duration: 0.25), value: isRecording)
-
                 // Drop zone overlay — sits on top so TextEditor doesn't steal the drop
                 if isDroppingPresentation {
                 VStack(spacing: 8) {
@@ -424,7 +359,58 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
                 }
                 .allowsHitTesting(isDroppingPresentation)
             }
+
+            Divider()
+            editorControls
         }
+    }
+
+    private var editorControls: some View {
+        HStack(spacing: 14) {
+            if isRecording {
+                waveformPill
+                Spacer()
+            } else {
+                ModeSelectors()
+                    .controlSize(.regular)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .disabled(isRunning)
+            }
+            HStack(spacing: 10) {
+                if !isRecording {
+                    ControlsButton()
+                        .buttonStyle(.borderless)
+                }
+                Button {
+                    if isRecording { stopRecording() } else { startRecording() }
+                } label: {
+                    if dictation.isStarting {
+                        ProgressView().controlSize(.small).frame(width: 18, height: 18)
+                    } else {
+                        Image(systemName: isRecording ? "stop.fill" : "mic")
+                            .foregroundStyle(isRecording ? Color.red : .primary)
+                            .frame(width: 18, height: 18)
+                    }
+                }
+                .accessibilityLabel(isRecording ? "Stop dictation" : "Dictate script")
+                .help(isRecording ? "Stop dictation" : "Dictate into this page")
+                .disabled(isRunning)
+
+                Button {
+                    if isRunning { stop() } else { run() }
+                } label: {
+                    Label(isRunning ? "Stop" : "Play", systemImage: isRunning ? "stop.fill" : "play.fill")
+                        .labelStyle(.iconOnly).frame(width: 24, height: 24)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.circle)
+                .help(isRunning ? "Stop (Esc)" : "Start prompter (⌘ Return)")
+                .disabled((!isRunning && !hasAnyContent) || isRecording)
+            }
+            .controlSize(.large)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(.bar)
     }
 
     private var directorOverlay: some View {
@@ -507,7 +493,7 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
                 NavigationSplitView {
                     pageSidebar
                 } detail: {
-                    mainContent
+                    mainContent.frame(minWidth: 462)
                 }
                 .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 260)
             }
@@ -525,7 +511,7 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
         } message: {
             Text(dictation.error ?? "")
         }
-        .frame(minWidth: 360, minHeight: 240)
+        .frame(minWidth: 570, minHeight: 330)
         .background(.ultraThinMaterial)
         .toolbar {
             ToolbarItem(placement: .automatic) {
@@ -546,9 +532,10 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
                                 .font(.system(size: 11, weight: .medium))
                                 .lineLimit(1)
                         }
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.primary)
                     }
                     .buttonStyle(.plain)
+                    .help("Open a script (⌘O)")
 
                     // Add page button in toolbar
                     Button {
@@ -570,23 +557,19 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
                     }
                     .buttonStyle(.plain)
 
-                    Button {
-                        showSettings = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: NotchSettings.shared.listeningMode.icon)
-                                .font(.system(size: 10))
-                            Text(NotchSettings.shared.listeningMode == .wordTracking
-                                 ? languageLabel
-                                 : NotchSettings.shared.listeningMode.label)
-                                .font(.system(size: 11, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 8)
+            }
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+                ToolbarItem(placement: .primaryAction) {
+                    PagePace(text: service.currentPageText).padding(.horizontal, 8)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    PagePace(text: service.currentPageText).padding(.horizontal, 8)
+                }
             }
         }
         .sheet(isPresented: $showingQuickStart, onDismiss: {
@@ -626,7 +609,7 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
             run()
         }
         .onReceive(NotificationCenter.default.publisher(for: .openSettings)) { _ in
-            if !showingQuickStart { showSettings = true }
+            if !showingQuickStart && !showAbout && !service.overlayController.isShowing { showSettings = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: .openAbout)) { _ in
             if !showingQuickStart { showAbout = true }
@@ -662,6 +645,7 @@ Think of a moment that made you smile. Picture the room, the people, the light. 
             // Set default text for the first page if empty
             if service.currentFileURL == nil && !service.launchedExternally && service.pages == [""] {
                 service.pages[0] = defaultText
+                service.savedPages = service.pages
             }
             // Sync button state with overlay
             if service.overlayController.isShowing {

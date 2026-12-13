@@ -3,11 +3,11 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import os
 os.chdir(Path(__file__).resolve().parent)
-out = Path("Textream/build/gaze")
+out = Path(os.environ.get("RELEASE_OUT", "Textream/build/gaze"))
 out.mkdir(parents=True, exist_ok=True)
 files = [Path(p) for p in (
-    "README.md", "LICENSE", "PRIVACY.txt", "SECURITY.md", "package-source.py",
-    "Textream/build.sh", "Textream/Info.plist", "Textream/Textream.xcodeproj/project.pbxproj",
+    "README.md", "RELEASING.md", "release.py", "tools/VerifyUpdate.swift", "LICENSE", "PRIVACY.txt", "SECURITY.md", "package-source.py",
+    "Textream/Vendor/Sparkle/Package.swift", "Textream/build.sh", "Textream/Info.plist", "Textream/Textream.xcodeproj/project.pbxproj",
     "Textream/Textream.xcodeproj/project.xcworkspace/contents.xcworkspacedata")]
 for folder in ["Textream/Textream", "Textream/Vendor/TranscribeCpp"]:
     for path in sorted(Path(folder).rglob("*")):
